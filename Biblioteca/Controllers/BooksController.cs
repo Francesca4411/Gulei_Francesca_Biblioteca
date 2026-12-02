@@ -24,7 +24,9 @@ public class BooksController : Controller
     string? sortOrder,
     string? currentFilter,
     string? searchString,
-    int? pageNumber)
+    int? pageNumber,
+    decimal? minPrice,
+    decimal? maxPrice)
     {
         ViewData["CurrentSort"] = sortOrder;
 
@@ -43,11 +45,20 @@ public class BooksController : Controller
             searchString = currentFilter;
 
         ViewData["CurrentFilter"] = searchString;
+        ViewData["MinPrice"] = minPrice;
+        ViewData["MaxPrice"] = maxPrice;
 
         var books = _context.Book.AsQueryable();
 
         if (!string.IsNullOrEmpty(searchString))
             books = books.Where(b => b.Title.Contains(searchString));
+
+        // V3 - Filtrare dupa intervalul de pret
+        if (minPrice.HasValue)
+            books = books.Where(b => b.Price >= minPrice.Value);
+
+        if (maxPrice.HasValue)
+            books = books.Where(b => b.Price <= maxPrice.Value);
 
         books = sortOrder switch
         {
@@ -63,16 +74,16 @@ public class BooksController : Controller
             "price_desc" => books.OrderByDescending(b => b.Price)
                                  .ThenBy(b => b.ID),
 
-            "author" => books
-                .OrderBy(b => b.Author!.LastName)
-                .ThenBy(b => b.Author!.FirstName)
-                .ThenBy(b => b.ID),
+            "author" => books.OrderBy(b => b.Author!.LastName)
+                             .ThenBy(b => b.Author!.FirstName)
+                             .ThenBy(b => b.ID),
 
             "author_desc" => books
                 .OrderByDescending(b => b.Author!.LastName)
                 .ThenByDescending(b => b.Author!.FirstName)
                 .ThenBy(b => b.ID),
 
+            // V2 - Sortare implicita
             _ => books.OrderByDescending(b => b.Price)
                       .ThenBy(b => b.ID)
         };
@@ -86,6 +97,7 @@ public class BooksController : Controller
             b.Price,
             b.Orders.Count));
 
+        // V1 - Numar de carti pe pagina
         const int pageSize = 8;
 
         return View(await PaginatedList<BookListItem>
