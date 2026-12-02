@@ -21,13 +21,23 @@ public class BooksController : Controller
 
     // GET: BOOKS
     public async Task<IActionResult> Index(
-    string? sortOrder, string? searchString)
+    string? sortOrder,
+    string? currentFilter,
+    string? searchString,
+    int? pageNumber)
     {
+        ViewData["CurrentSort"] = sortOrder;
+
         ViewData["TitleSortParm"] =
             sortOrder == "title" ? "title_desc" : "title";
 
         ViewData["PriceSortParm"] =
             sortOrder == "price" ? "price_desc" : "price";
+
+        if (searchString != null)
+            pageNumber = 1;
+        else
+            searchString = currentFilter;
 
         ViewData["CurrentFilter"] = searchString;
 
@@ -38,29 +48,35 @@ public class BooksController : Controller
 
         books = sortOrder switch
         {
-            "title" => books.OrderBy(b => b.Title),
+            "title" => books.OrderBy(b => b.Title)
+                            .ThenBy(b => b.ID),
 
-            "title_desc" => books.OrderByDescending(b => b.Title),
+            "title_desc" => books.OrderByDescending(b => b.Title)
+                                 .ThenBy(b => b.ID),
 
-            "price" => books.OrderBy(b => b.Price),
+            "price" => books.OrderBy(b => b.Price)
+                            .ThenBy(b => b.ID),
 
-            "price_desc" => books.OrderByDescending(b => b.Price),
+            "price_desc" => books.OrderByDescending(b => b.Price)
+                                 .ThenBy(b => b.ID),
 
             _ => books.OrderByDescending(b => b.Price)
+                      .ThenBy(b => b.ID)
         };
 
-        var rows = await books
-            .Select(b => new BookListItem(
-                b.ID,
-                b.Title,
-                b.Author != null
-                    ? b.Author.FirstName + " " + b.Author.LastName : "",
-                b.Genre != null ? b.Genre.Name : "",
-                b.Price,
-                b.Orders.Count))
-            .ToListAsync();
+        var rows = books.Select(b => new BookListItem(
+            b.ID,
+            b.Title,
+            b.Author != null
+                ? b.Author.FirstName + " " + b.Author.LastName : "",
+            b.Genre != null ? b.Genre.Name : "",
+            b.Price,
+            b.Orders.Count));
 
-        return View(rows);
+        const int pageSize = 8;
+
+        return View(await PaginatedList<BookListItem>
+            .CreateAsync(rows, pageNumber ?? 1, pageSize));
     }
 
     // GET: BOOKS/Details/5
