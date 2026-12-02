@@ -1,0 +1,69 @@
+@model Biblioteca.Models.Order
+
+@{
+    ViewData["Title"] = "Edit";
+}
+
+<h1>Edit</h1>
+
+<h4>Order</h4>
+<hr />
+
+<div class="row">
+    <div class="col-md-4">
+
+        <form asp-action="Edit" asp-route-id="@Model.OrderID">
+
+            <div asp-validation-summary="ModelOnly"
+                 class="text-danger"></div>
+
+            <input type="hidden" asp-for="OrderID" />
+
+            <div class="form-group">
+                <label class="control-label">Cititor</label>
+
+                <select asp-for="CustomerID"
+                        class="form-select"
+                        asp-items="ViewBag.CustomerID">
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label class="control-label">Carte</label>
+
+                <select asp-for="BookID"
+                        class="form-select"
+                        asp-items="ViewBag.BookID">
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label class="control-label">Data comenzii</label>
+
+                <input asp-for="OrderDate"
+                       type="date"
+                       class="form-control" />
+
+                <span asp-validation-for="OrderDate"
+                      class="text-danger"></span>
+            </div>
+
+            <div class="form-group mt-3">
+                <input type="submit" value="Save"
+                       class="btn btn-primary" />
+            </div>
+
+        </form>
+
+    </div>
+</div>
+
+<div>
+    <a asp-action="Index">Back to List</a>
+</div>
+
+@section Scripts {
+    @{
+        await Html.RenderPartialAsync("_ValidationScriptsPartial");
+    }
+}
