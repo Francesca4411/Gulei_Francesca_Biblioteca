@@ -23,16 +23,26 @@ public class AuthorsController : Controller
     public async Task<IActionResult> Details(int? id)
     {
         if (id == null)
-        {
             return NotFound();
-        }
 
         var author = await _context.Author
-            .FirstOrDefaultAsync(m => m.ID == id);
+            .Include(a => a.Books)
+                .ThenInclude(b => b.Genre)
+            .Include(a => a.Books)
+                .ThenInclude(b => b.Orders)
+            .AsNoTracking()
+            .FirstOrDefaultAsync(a => a.ID == id);
+
         if (author == null)
-        {
             return NotFound();
-        }
+
+        ViewData["TotalOrders"] = await _context.Book
+            .Where(b => b.AuthorID == id)
+            .SumAsync(b => b.Orders.Count);
+
+        ViewData["AveragePrice"] = await _context.Book
+            .Where(b => b.AuthorID == id)
+            .AverageAsync(b => (decimal?)b.Price) ?? 0m;
 
         return View(author);
     }

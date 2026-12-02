@@ -34,6 +34,9 @@ public class BooksController : Controller
         ViewData["PriceSortParm"] =
             sortOrder == "price" ? "price_desc" : "price";
 
+        ViewData["AuthorSortParm"] =
+            sortOrder == "author" ? "author_desc" : "author";
+
         if (searchString != null)
             pageNumber = 1;
         else
@@ -59,6 +62,16 @@ public class BooksController : Controller
 
             "price_desc" => books.OrderByDescending(b => b.Price)
                                  .ThenBy(b => b.ID),
+
+            "author" => books
+                .OrderBy(b => b.Author!.LastName)
+                .ThenBy(b => b.Author!.FirstName)
+                .ThenBy(b => b.ID),
+
+            "author_desc" => books
+                .OrderByDescending(b => b.Author!.LastName)
+                .ThenByDescending(b => b.Author!.FirstName)
+                .ThenBy(b => b.ID),
 
             _ => books.OrderByDescending(b => b.Price)
                       .ThenBy(b => b.ID)
