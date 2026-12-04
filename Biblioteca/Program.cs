@@ -6,6 +6,8 @@ using Microsoft.Extensions.AI;
 using OllamaSharp;
 using Microsoft.Extensions.ML;
 using Biblioteca.Models;
+using Biblioteca.Services;
+
 var builder = WebApplication.CreateBuilder(args);
 var connectionString = builder.Configuration.GetConnectionString("LibraryContext") ?? throw new InvalidOperationException("Connection string 'LibraryContext' not found.");
 
@@ -27,6 +29,15 @@ builder.Services
     .AddPredictionEnginePool<BookRating, BookRatingPrediction>()
     .FromFile(modelName: "BookRecommender",
         filePath: "MLModels/BookRecommender.zip",
+        watchForChanges: true);
+
+builder.Services.AddScoped<RecommenderTrainer>();
+
+builder.Services
+    .AddPredictionEnginePool<BookText, GenrePrediction>()
+    .FromFile(
+        modelName: "GenreClassifier",
+        filePath: "MLModels/GenreClassifier.zip",
         watchForChanges: true);
 
 var app = builder.Build();
@@ -61,6 +72,69 @@ app.MapPost("/api/v2/books/{id:int}/pitch", async
 
     return Results.Ok(new { b.Title, Pitch = r.Text });
 });
+
+app.MapGet("/api/v2/readers/{id:int}/recommendations",
+    async (int id, int? top, LibraryContext db,
+        PredictionEnginePool<BookRating, BookRatingPrediction> pool) =>
+    {
+        var n = Math.Clamp(top ?? 5, 1, 20);
+
+        var rated = await db.Rating
+            .Where(r => r.ReaderId == id)
+            .Select(r => r.BookID)
+            .ToListAsync();
+
+        var candidates = await db.Book
+            .AsNoTracking()
+            .Where(b => !rated.Contains(b.ID))
+            .Select(b => new { b.ID, b.Title })
+            .ToListAsync();
+
+        var recs = new List<RecommendationDto>();
+
+        if (rated.Count > 0)
+        {
+            recs = candidates
+                .Select(b => new RecommendationDto(
+                    b.ID,
+                    b.Title,
+                    pool.Predict("BookRecommender",
+                        new BookRating
+                        {
+                            UserId = id,
+                            BookId = b.ID
+                        }).Score,
+                    false))
+                .Where(r => float.IsFinite(r.Score))
+                .OrderByDescending(r => r.Score)
+                .Take(n)
+                .ToList();
+        }
+
+        if (recs.Count == 0)
+        {
+            recs = await db.Rating
+                .AsNoTracking()
+                .Where(r => !rated.Contains(r.BookID))
+                .GroupBy(r => new
+                {
+                    r.BookID,
+                    r.Book.Title
+                })
+                .OrderByDescending(g => g.Count())
+                .ThenBy(g => g.Key.BookID)
+                .Take(n)
+                .Select(g => new RecommendationDto(
+                    g.Key.BookID,
+                    g.Key.Title,
+                    (float)g.Count(),
+                    true))
+                .ToListAsync();
+        }
+
+        return TypedResults.Ok(recs);
+    })
+.WithTags("Recomandări");
 
 app.MapGet("/api/v2/ask", async (string q, IChatClient ai) =>
     (await ai.GetResponseAsync(q)).Text);

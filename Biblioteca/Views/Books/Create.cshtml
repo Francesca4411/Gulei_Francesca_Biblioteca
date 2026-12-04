@@ -44,6 +44,12 @@
                 <span asp-validation-for="Description"
                       class="text-danger"></span>
             </div>
+            <button type="button" id="suggest"
+                    class="btn btn-outline-secondary btn-sm mt-1">
+                Sugerează genul
+            </button>
+
+            <span id="suggestion" class="ms-2 text-muted"></span>
 
             <div class="form-group">
                 <label asp-for="AuthorID" class="control-label"></label>
@@ -78,4 +84,40 @@
     @{
         await Html.RenderPartialAsync("_ValidationScriptsPartial");
     }
+
+    <script>
+        const suggestButton = document.getElementById("suggest");
+        const descriptionInput = document.getElementById("Description");
+        const suggestion = document.getElementById("suggestion");
+
+        if (suggestButton &&
+            descriptionInput instanceof HTMLTextAreaElement &&
+            suggestion) {
+
+            suggestButton.addEventListener("click", async () => {
+
+                const description = descriptionInput.value;
+
+                const r = await fetch("@Url.Action("SuggestGenre", "Books")", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({ description })
+                });
+
+                if (!r.ok) {
+                    suggestion.textContent = "Scrieți o descriere.";
+                    return;
+                }
+
+                const d = await r.json();
+
+                suggestion.textContent =
+                    d.genre + " (" +
+                    Math.round(d.confidence * 100) +
+                    "% încredere)";
+            });
+        }
+    </script>
 }
