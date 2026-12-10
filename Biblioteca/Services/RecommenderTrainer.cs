@@ -34,7 +34,7 @@ namespace Biblioteca.Services
                 MatrixColumnIndexColumnName = "UserKey",
                 MatrixRowIndexColumnName = "BookKey",
                 LabelColumnName = "Label",
-                NumberOfIterations = 50,
+                NumberOfIterations = 20,
                 ApproximationRank = 16
             };
 

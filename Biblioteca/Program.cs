@@ -94,13 +94,21 @@ app.MapGet("/api/v2/readers/{id:int}/recommendations",
     async (int id, int? top, LibraryContext db,
         PredictionEnginePool<BookRating, BookRatingPrediction> pool) =>
     {
+        // Pragul castigator obtinut in experiment
+        const int recommendationThreshold = 10;
+
         var n = Math.Clamp(top ?? 5, 1, 20);
 
+        // Identificam cartile deja evaluate de cititor
         var rated = await db.Rating
             .Where(r => r.ReaderId == id)
             .Select(r => r.BookID)
+            .Distinct()
             .ToListAsync();
 
+        int ratingsCount = rated.Count;
+
+        // Excludem cartile deja evaluate
         var candidates = await db.Book
             .AsNoTracking()
             .Where(b => !rated.Contains(b.ID))
@@ -109,7 +117,8 @@ app.MapGet("/api/v2/readers/{id:int}/recommendations",
 
         var recs = new List<RecommendationDto>();
 
-        if (rated.Count > 0)
+        // C2: MatrixFactorization pentru minimum 10 evaluari
+        if (ratingsCount >= recommendationThreshold)
         {
             recs = candidates
                 .Select(b => new RecommendationDto(
@@ -124,11 +133,15 @@ app.MapGet("/api/v2/readers/{id:int}/recommendations",
                     false))
                 .Where(r => float.IsFinite(r.Score))
                 .OrderByDescending(r => r.Score)
+                .ThenBy(r => r.BookId)
                 .Take(n)
                 .ToList();
         }
 
-        if (recs.Count == 0)
+        // R1: recomandam cartile cu cele mai multe evaluari
+        // daca cititorul nu a atins pragul sau modelul
+        // nu poate furniza suficiente recomandari
+        if (recs.Count < Math.Min(n, candidates.Count))
         {
             recs = await db.Rating
                 .AsNoTracking()
